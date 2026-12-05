@@ -27,41 +27,69 @@ struct VolumeWidgetView: View {
     @Environment(\.widgetFamily) private var family
     let entry: StatusEntry
 
+    private var muted: Bool { entry.status.muted == true }
+    private var off: Bool { entry.status.powered == false }
+
     var body: some View {
-        VStack(spacing: 8) {
+        Group {
+            if family == .systemSmall {
+                VStack(alignment: .leading, spacing: 10) {
+                    readout
+                    transport
+                }
+            } else {
+                HStack(spacing: 16) {
+                    readout.frame(maxWidth: .infinity, alignment: .leading)
+                    VStack(spacing: 10) {
+                        transport
+                        key("power", PowerIntent(), tinted: !off)
+                    }
+                }
+            }
+        }
+        .opacity(off ? 0.5 : 1)  // dimmed but still tappable: Power and Refresh must work while the receiver is off
+    }
+
+    /// Hero number with a small status line, like the track title on a player screen.
+    private var readout: some View {
+        VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Text(entry.status.volume.map(String.init) ?? "–")
-                    .font(.system(size: family == .systemSmall ? 40 : 48, weight: .semibold, design: .rounded))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.5)  // "100" plus the mute icon and refresh button must fit a small widget
-                    .contentTransition(.numericText())
-                if entry.status.muted == true { Image(systemName: "speaker.slash.fill").foregroundStyle(.orange) }
+                Label(off ? "Off" : muted ? "Muted" : "Volume", systemImage: muted ? "speaker.slash.fill" : "speaker.wave.2.fill")
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(muted ? Color.orange : .secondary)
+                Spacer(minLength: 0)
                 // Asks the receiver for its current state (power, volume, mute, input) and redraws.
                 Button(intent: RefreshStatusIntent()) {
                     Image(systemName: "arrow.clockwise")
-                        .font(.footnote.weight(.semibold))
-                        .frame(width: 28, height: 28)
-                        .background(.fill.tertiary, in: .circle)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
                 }
                 .buttonStyle(.plain)
             }
-            HStack(spacing: 8) {
-                key("minus", VolumeStepIntent(direction: .down))
-                key(entry.status.muted == true ? "speaker.slash.fill" : "speaker.wave.2.fill", MuteIntent())
-                key("plus", VolumeStepIntent(direction: .up))
-            }
-            if family != .systemSmall {
-                key("power", PowerIntent())
-            }
+            Text(entry.status.volume.map(String.init) ?? "–")
+                .font(.system(size: family == .systemSmall ? 48 : 64, weight: .semibold, design: .rounded))
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
+                .contentTransition(.numericText())
         }
     }
 
-    private func key(_ symbol: String, _ intent: some AppIntent) -> some View {
+    /// Player-style row: the centre key is the primary action, the flanking keys are secondary.
+    private var transport: some View {
+        HStack(spacing: 8) {
+            key("minus", VolumeStepIntent(direction: .down))
+            key(muted ? "speaker.slash.fill" : "speaker.wave.2.fill", MuteIntent(), tinted: muted, tint: .orange)
+            key("plus", VolumeStepIntent(direction: .up))
+        }
+    }
+
+    private func key(_ symbol: String, _ intent: some AppIntent, tinted: Bool = false, tint: Color = .accentColor) -> some View {
         Button(intent: intent) {
             Image(systemName: symbol)
                 .font(.title3.weight(.semibold))
-                .frame(maxWidth: .infinity, minHeight: 36)
-                .background(.fill.tertiary, in: .rect(cornerRadius: 10))
+                .foregroundStyle(tinted ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
+                .frame(maxWidth: .infinity, minHeight: 40)
+                .background(tinted ? AnyShapeStyle(tint) : AnyShapeStyle(.fill.tertiary), in: .capsule)
         }
         .buttonStyle(.plain)
     }
