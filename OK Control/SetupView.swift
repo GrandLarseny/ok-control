@@ -50,8 +50,12 @@ struct SetupView: View {
             } footer: {
                 Text("Sliders and \"Set Volume\" never go above this. Raise it once you know your receiver's scale (the RZ630's isn't confirmed).")
             }
+            Section("Advanced") {
+                NavigationLink { ControlsView() } label: { Label("All controls", systemImage: "switch.2") }
+                NavigationLink { ConsoleView() } label: { Label("Console", systemImage: "terminal") }
+            }
         }
-        .navigationTitle("Receiver")
+        .navigationTitle("Settings")
     }
 
     private func save(_ info: ReceiverInfo) {

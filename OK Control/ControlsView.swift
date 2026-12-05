@@ -3,12 +3,10 @@ import SwiftUI
 /// Everything else the protocol offers, driven by the generated catalog.
 struct ControlsView: View {
     var body: some View {
-        NavigationStack {
-            List(Catalog.groups, id: \.title) { group in
-                NavigationLink(group.title) { CommandGroupView(title: group.title, codes: group.codes) }
-            }
-            .navigationTitle("Controls")
+        List(Catalog.groups, id: \.title) { group in
+            NavigationLink(group.title) { CommandGroupView(title: group.title, codes: group.codes) }
         }
+        .navigationTitle("Controls")
     }
 }
 

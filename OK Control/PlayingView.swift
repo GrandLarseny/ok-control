@@ -1,82 +1,180 @@
 import SwiftUI
 
-/// Network/USB/AirPlay playback: now playing, transport keys, service selection and the receiver's list browser.
-struct PlayingView: View {
-    @Environment(ReceiverSession.self) private var session
-    @State private var preset = 1
+/// Shared reading of the network/USB/AirPlay now-playing values.
+private struct NowPlaying {
+    let values: [String: String]
 
-    private var title: String { first("NTI", "ATI") }
-    private var artist: String { first("NAT", "AAT") }
-    private var album: String { first("NAL", "AAL") }
-    private var time: String { first("NTM", "ATM") }
-    private var status: PlayStatus? { session.values["NST"].flatMap(PlayStatus.init) ?? session.values["AST"].flatMap(PlayStatus.init) }
+    var title: String { first("NTI", "ATI") }
+    var artist: String { first("NAT", "AAT") }
+    var album: String { first("NAL", "AAL") }
+    var time: String { first("NTM", "ATM") }
+    var status: PlayStatus? { values["NST"].flatMap(PlayStatus.init) ?? values["AST"].flatMap(PlayStatus.init) }
+    var isPlaying: Bool { status?.playing == "Playing" }
 
     private func first(_ codes: String...) -> String {
-        codes.compactMap { session.values[$0] }.first { !$0.isEmpty } ?? ""
+        codes.compactMap { values[$0] }.first { !$0.isEmpty } ?? ""
+    }
+}
+
+private let playbackInputs = Set([InputSource.network, .usb, .airplay, .bluetooth].map(\.rawValue))
+
+/// Mini player on the home screen; shown only when a playback source is active. Tap opens the full player.
+struct NowPlayingCard: View {
+    @Environment(ReceiverSession.self) private var session
+    @State private var showingPlayer = false
+
+    private var playing: NowPlaying { NowPlaying(values: session.values) }
+    private var visible: Bool {
+        !playing.title.isEmpty || session.values[Zone.main.input].map(playbackInputs.contains) == true
     }
 
     var body: some View {
-        NavigationStack {
-            Form {
-                ConnectionBanner()
-                Section("Now playing") {
-                    art
-                    Text(title.isEmpty ? "Nothing playing" : title).font(.headline)
-                    if !artist.isEmpty { Text(artist) }
-                    if !album.isEmpty { Text(album).foregroundStyle(.secondary) }
-                    HStack {
-                        if let status { Text(status.playing) }
-                        Spacer()
-                        if !time.isEmpty { Text(time).monospacedDigit() }
+        Group {
+            if visible {
+                HStack(spacing: 12) {
+                    Button { showingPlayer = true } label: {
+                        HStack(spacing: 12) {
+                            AlbumArt(size: 56, radius: 10)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(playing.title.isEmpty ? "Nothing playing" : playing.title)
+                                    .font(.headline).lineLimit(1)
+                                Text(playing.artist.isEmpty ? "Choose a service" : playing.artist)
+                                    .font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                            }
+                            Spacer(minLength: 0)
+                        }
+                        .contentShape(.rect)
                     }
-                    .font(.footnote).foregroundStyle(.secondary)
-                    transport
+                    .buttonStyle(.plain)
+                    Transport(compact: true)
                 }
-                Section("Source") {
-                    Menu("Select service", systemImage: "music.note.list") {
-                        ForEach(NetService.list, id: \.code) { service in
-                            Button(service.name) { session.send("NSV" + service.code + "0") }
+                .card(padding: 12)
+                .sheet(isPresented: $showingPlayer) { PlayerSheet() }
+            }
+        }
+        .task(id: session.state) {
+            guard session.state == .connected else { return }
+            session.query(["NTI", "NAT", "NAL", "NTM", "NST", "ATI", "AAT", "AAL", "ATM", "AST"])
+            session.send("NJAENA")  // ask for album art pushes
+            session.send("NJAREQ")
+        }
+    }
+}
+
+/// Full player: large art, track info, transport, then service, preset and browse.
+struct PlayerSheet: View {
+    @Environment(ReceiverSession.self) private var session
+    @Environment(\.dismiss) private var dismiss
+    @State private var preset = 1
+
+    private var playing: NowPlaying { NowPlaying(values: session.values) }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 24) {
+                    AlbumArt(size: nil, radius: 20)
+                        .shadow(color: .black.opacity(0.15), radius: 20, y: 10)
+                        .padding(.horizontal, 24)
+                    VStack(spacing: 4) {
+                        Text(playing.title.isEmpty ? "Nothing playing" : playing.title)
+                            .font(.title2.weight(.semibold))
+                        if !playing.artist.isEmpty { Text(playing.artist).font(.title3).foregroundStyle(.secondary) }
+                        if !playing.album.isEmpty { Text(playing.album).font(.subheadline).foregroundStyle(.tertiary) }
+                        if !playing.time.isEmpty {
+                            Text(playing.time).font(.footnote).monospacedDigit().foregroundStyle(.secondary).padding(.top, 4)
                         }
                     }
-                    Stepper("Preset \(preset)", value: $preset, in: 1 ... 40)
-                    Button("Recall internet radio preset \(preset)") { session.send("NPR" + hex2(preset)) }
-                    NavigationLink("Browse receiver list") { BrowseView() }
+                    .multilineTextAlignment(.center)
+                    Transport(compact: false)
+                    VStack(spacing: 0) {
+                        HStack {
+                            Label("Service", systemImage: "music.note.list")
+                            Spacer()
+                            Menu("Choose") {
+                                ForEach(NetService.list, id: \.code) { service in
+                                    Button(service.name) { session.send("NSV" + service.code + "0") }
+                                }
+                            }
+                        }
+                        .frame(minHeight: 48)
+                        Divider()
+                        HStack {
+                            Label("Radio preset", systemImage: "antenna.radiowaves.left.and.right")
+                            Spacer()
+                            Stepper("\(preset)", value: $preset, in: 1 ... 40).fixedSize().monospacedDigit()
+                            Button("Play preset \(preset)", systemImage: "play.fill") { session.send("NPR" + hex2(preset)) }
+                                .labelStyle(.iconOnly).frame(minWidth: 44, minHeight: 44)
+                        }
+                        .frame(minHeight: 48)
+                        Divider()
+                        NavigationLink { BrowseView() } label: {
+                            HStack {
+                                Label("Browse receiver list", systemImage: "list.bullet")
+                                Spacer()
+                                Image(systemName: "chevron.right").foregroundStyle(.tertiary)
+                            }
+                            .frame(minHeight: 48)
+                        }
+                        .foregroundStyle(.primary)
+                    }
+                    .padding(.horizontal, 16)
+                    .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 20))
+                }
+                .padding()
+            }
+            .background(Color(.systemGroupedBackground))
+            .toolbar { Button("Done") { dismiss() } }
+        }
+    }
+}
+
+/// Previous / play-pause / next. Play and pause share one button, picked from the reported status.
+private struct Transport: View {
+    let compact: Bool
+    @Environment(ReceiverSession.self) private var session
+
+    var body: some View {
+        let playing = NowPlaying(values: session.values).isPlaying
+        HStack(spacing: compact ? 4 : 40) {
+            if !compact { key("Previous", "backward.fill", "TRDN") }
+            key(playing ? "Pause" : "Play", playing ? "pause.fill" : "play.fill", playing ? "PAUSE" : "PLAY", primary: true)
+            key("Next", "forward.fill", "TRUP")
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func key(_ label: String, _ symbol: String, _ code: String, primary: Bool = false) -> some View {
+        Button(label, systemImage: symbol) { session.send("NTC" + code) }
+            .labelStyle(.iconOnly)
+            .font(compact ? .title3 : primary ? .system(size: 44) : .title)
+            .frame(minWidth: 44, minHeight: 44)
+            .contentTransition(.symbolEffect(.replace))
+    }
+}
+
+/// Square album art with a quiet placeholder.
+private struct AlbumArt: View {
+    let size: CGFloat?
+    let radius: CGFloat
+    @Environment(ReceiverSession.self) private var session
+
+    var body: some View {
+        Color(.tertiarySystemFill)
+            .aspectRatio(1, contentMode: .fit)
+            .overlay {
+                if let data = session.artImage, let image = UIImage(data: data) {
+                    Image(uiImage: image).resizable().scaledToFill()
+                } else if let url = session.artURL {
+                    AsyncImage(url: url) { $0.resizable().scaledToFill() } placeholder: { ProgressView() }
+                } else {
+                    Image(systemName: "music.note").font(size.map { .system(size: $0 * 0.4) } ?? .system(size: 64))
+                        .foregroundStyle(.tertiary)
                 }
             }
-            .navigationTitle("Playing")
-            .task(id: session.state) {
-                guard session.state == .connected else { return }
-                session.query(["NTI", "NAT", "NAL", "NTM", "NST", "ATI", "AAT", "AAL", "ATM", "AST"])
-                session.send("NJAENA")  // ask for album art pushes
-                session.send("NJAREQ")
-            }
-        }
-    }
-
-    @ViewBuilder private var art: some View {
-        if let data = session.artImage, let image = UIImage(data: data) {
-            Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 220).frame(maxWidth: .infinity)
-        } else if let url = session.artURL {
-            AsyncImage(url: url) { $0.resizable().scaledToFit() } placeholder: { ProgressView() }
-                .frame(maxHeight: 220).frame(maxWidth: .infinity)
-        }
-    }
-
-    private var transport: some View {
-        HStack(spacing: 20) {
-            key("backward.fill", "Previous", "TRDN")
-            key("play.fill", "Play", "PLAY")
-            key("pause.fill", "Pause", "PAUSE")
-            key("stop.fill", "Stop", "STOP")
-            key("forward.fill", "Next", "TRUP")
-        }
-        .frame(maxWidth: .infinity)
-        .buttonStyle(.borderless)
-    }
-
-    private func key(_ symbol: String, _ label: String, _ code: String) -> some View {
-        Button(label, systemImage: symbol) { session.send("NTC" + code) }
-            .labelStyle(.iconOnly).font(.title2)
+            .frame(width: size, height: size)
+            .clipShape(.rect(cornerRadius: radius))
+            .accessibilityHidden(true)
     }
 }
 
@@ -91,9 +189,11 @@ struct BrowseView: View {
                     if let text = session.listLines[line], !text.isEmpty {
                         Button { session.send("NLSL\(line)") } label: {
                             HStack {
-                                Image(systemName: session.listCursor == line ? "chevron.right.circle.fill" : "circle")
-                                    .foregroundStyle(session.listCursor == line ? Color.accentColor : .secondary)
                                 Text(text)
+                                Spacer()
+                                if session.listCursor == line {
+                                    Image(systemName: "chevron.right").foregroundStyle(Color.accentColor)
+                                }
                             }
                         }
                         .foregroundStyle(.primary)
@@ -105,19 +205,18 @@ struct BrowseView: View {
             } footer: {
                 Text("Mirrors the receiver's on-screen list. Tap a line to open it.")
             }
-            Section {
-                HStack {
-                    key("arrow.uturn.backward", "Back", "RETURN")
-                    key("house", "Top", "TOP")
-                    key("chevron.up", "Up", "UP")
-                    key("chevron.down", "Down", "DOWN")
-                    key("checkmark", "Select", "SELECT")
-                }
-                .frame(maxWidth: .infinity)
-                .buttonStyle(.borderless)
-            }
         }
         .navigationTitle("Browse")
+        .toolbar {
+            ToolbarItemGroup(placement: .bottomBar) {
+                key("arrow.uturn.backward", "Back", "RETURN")
+                key("house", "Top", "TOP")
+                Spacer()
+                key("chevron.up", "Up", "UP")
+                key("chevron.down", "Down", "DOWN")
+                key("checkmark", "Select", "SELECT")
+            }
+        }
         .task(id: session.state) {
             guard session.state == .connected else { return }
             session.send("NLTQSTN")
@@ -126,6 +225,5 @@ struct BrowseView: View {
 
     private func key(_ symbol: String, _ label: String, _ code: String) -> some View {
         Button(label, systemImage: symbol) { session.send("NTC" + code) }
-            .labelStyle(.iconOnly).font(.title2).frame(maxWidth: .infinity)
     }
 }
