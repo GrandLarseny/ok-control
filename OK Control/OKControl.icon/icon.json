@@ -1,14 +1,14 @@
 {
   "fill" : {
-    "automatic-gradient" : "extended-srgb:0.10000,0.35000,0.95000,1.00000"
+    "automatic-gradient" : "extended-srgb:0.10000,0.70000,0.60000,1.00000"
   },
   "groups" : [
     {
       "layers" : [
         {
           "glass" : true,
-          "image-name" : "speaker.svg",
-          "name" : "speaker"
+          "image-name" : "waves.svg",
+          "name" : "waves"
         }
       ],
       "shadow" : {
