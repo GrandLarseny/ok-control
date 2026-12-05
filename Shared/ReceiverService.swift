@@ -2,7 +2,7 @@ import Foundation
 import WidgetKit
 
 /// Must match the App Group in both targets' entitlements. Xcode's automatic signing registers it for your team.
-let appGroupID = "group.devplaceholder.OKControl"
+let appGroupID = "group.com.fjord.ok-control"
 
 /// Last state reported by the receiver, shared by the app, widget and controls.
 struct ReceiverStatus: Codable, Equatable, Sendable {

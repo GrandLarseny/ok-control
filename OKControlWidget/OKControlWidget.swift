@@ -32,8 +32,18 @@ struct VolumeWidgetView: View {
             HStack {
                 Text(entry.status.volume.map(String.init) ?? "–")
                     .font(.system(size: family == .systemSmall ? 40 : 48, weight: .semibold, design: .rounded))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)  // "100" plus the mute icon and refresh button must fit a small widget
                     .contentTransition(.numericText())
                 if entry.status.muted == true { Image(systemName: "speaker.slash.fill").foregroundStyle(.orange) }
+                // Asks the receiver for its current state (power, volume, mute, input) and redraws.
+                Button(intent: RefreshStatusIntent()) {
+                    Image(systemName: "arrow.clockwise")
+                        .font(.footnote.weight(.semibold))
+                        .frame(width: 28, height: 28)
+                        .background(.fill.tertiary, in: .circle)
+                }
+                .buttonStyle(.plain)
             }
             HStack(spacing: 8) {
                 key("minus", VolumeStepIntent(direction: .down))
@@ -41,10 +51,7 @@ struct VolumeWidgetView: View {
                 key("plus", VolumeStepIntent(direction: .up))
             }
             if family != .systemSmall {
-                HStack(spacing: 8) {
-                    key("power", PowerIntent())
-                    key("arrow.clockwise", RefreshStatusIntent())
-                }
+                key("power", PowerIntent())
             }
         }
     }
@@ -79,4 +86,12 @@ struct OKControlWidget: Widget {
 } timeline: {
     StatusEntry(date: .now, status: ReceiverStatus(volume: 32, muted: false, powered: true))
     StatusEntry(date: .now, status: ReceiverStatus(volume: 0, muted: true, powered: true))
+    StatusEntry(date: .now, status: ReceiverStatus(volume: 100, muted: true, powered: true))
+}
+
+#Preview(as: .systemMedium) {
+    OKControlWidget()
+} timeline: {
+    StatusEntry(date: .now, status: ReceiverStatus(volume: 32, muted: false, powered: true))
+    StatusEntry(date: .now, status: ReceiverStatus(volume: 100, muted: true, powered: true))
 }
