@@ -5,6 +5,7 @@ import WidgetKit
 struct OKControlWidgetBundle: WidgetBundle {
     var body: some Widget {
         OKControlWidget()
+        VolumeSliderWidget()
         VolumeUpControl()
         VolumeDownControl()
         MuteControl()
