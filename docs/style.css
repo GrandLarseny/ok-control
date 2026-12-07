@@ -66,7 +66,7 @@ a:focus-visible, .btn:focus-visible { outline: 3px solid var(--orange); outline-
 }
 .eyebrow { font: 600 13px/1 var(--body); letter-spacing: .18em; text-transform: uppercase; color: var(--indigo); margin: 0 0 20px; }
 h1 { font: 700 clamp(44px, 6vw, 72px)/1 var(--display); letter-spacing: -0.03em; margin: 0; }
-h1 em { font-style: normal; color: #b85f06; }
+h1 em { font-style: normal; color: #a85605; }
 .lede { font-size: 20px; color: var(--muted); margin: 24px 0 32px; max-width: 30em; }
 .cta { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding-bottom: 56px; }
 .btn {
