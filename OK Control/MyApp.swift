@@ -10,6 +10,9 @@ import SwiftUI
                 .environment(session)
         }
         .onChange(of: scenePhase, initial: true) {
+            #if DEBUG
+            if CommandLine.arguments.contains("-demo") { return session.loadDemo() }
+            #endif
             // Hold the connection only while visible; the widget and controls use their own short-lived ones.
             if scenePhase == .active, ReceiverStore.receiver != nil {
                 Task { await session.connect() }

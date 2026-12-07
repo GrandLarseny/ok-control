@@ -11,7 +11,7 @@ final class ReceiverSession {
         case failed(String)
     }
 
-    private(set) var state: State = .idle
+    fileprivate(set) var state: State = .idle
     /// Latest parameter per command code, e.g. "MVL" -> "28". Zone/dock codes share the same dictionary.
     private(set) var values: [String: String] = [:]
     /// Codes the receiver answered with N/A.
@@ -24,6 +24,9 @@ final class ReceiverSession {
     private var listener: Task<Void, Never>?
     private var outbox: [String] = []
     private var draining = false
+    #if DEBUG
+    fileprivate var demo = false
+    #endif
 
     static let coreCodes = ["PWR", "MVL", "AMT", "SLI", "LMD", "SLP", "DIM", "ZPW", "ZVL", "ZMT", "SLZ", "PW3", "VL3", "MT3", "SL3"]
 
@@ -71,7 +74,7 @@ final class ReceiverSession {
 
     // MARK: Receiving
 
-    private func handle(_ message: String) {
+    fileprivate func handle(_ message: String) {
         log.append("← " + message)
         if log.count > 300 { log.removeFirst(log.count - 300) }
         let code = ISCP.code(of: message)
@@ -94,7 +97,7 @@ final class ReceiverSession {
 
     // MARK: Album art and network lists
 
-    private(set) var artImage: Data?
+    fileprivate(set) var artImage: Data?
     private(set) var artURL: URL?
     /// Visible lines of the receiver's network list (0-9), and where its cursor is.
     private(set) var listLines: [Int: String] = [:]
@@ -133,6 +136,9 @@ final class ReceiverSession {
 
     func send(_ command: String) {
         log.append("→ " + command)
+        #if DEBUG
+        if demo { return }
+        #endif
         outbox.append(command)
         guard !draining else { return }
         draining = true
@@ -158,3 +164,24 @@ final class ReceiverSession {
 
     func int(_ code: String) -> Int? { values[code].flatMap { Int($0, radix: 16) } }
 }
+
+#if DEBUG
+import SwiftUI
+
+extension ReceiverSession {
+    /// App Store screenshots: launch with `-demo` to show a playing receiver without one on the network.
+    /// ponytail: canned messages go through the real parser, so the screens are what a live receiver would produce.
+    func loadDemo() {
+        ReceiverStore.receiver = ReceiverInfo(host: "192.168.1.40", model: "TX-RZ630", identifier: "0009B0E4A1C2")
+        state = .connected
+        demo = true
+        ["PWR01", "MVL26", "AMT00", "SLI2B", "LMD80", "DIM00", "SLP00",
+         "ZPW01", "ZVL1C", "ZMT00", "SLZ2B", "PW300",
+         "NTIMidnight Drive", "NATThe Night Owls", "NALCity Lights", "NTM02:14/04:31", "NSTP--"].forEach(handle)
+        let art = ImageRenderer(content: LinearGradient(colors: [.indigo, .pink, .orange], startPoint: .topLeading, endPoint: .bottomTrailing)
+            .frame(width: 600, height: 600)
+            .overlay { Image(systemName: "moon.stars.fill").font(.system(size: 220)).foregroundStyle(.white.opacity(0.85)) })
+        artImage = art.uiImage?.pngData()
+    }
+}
+#endif
