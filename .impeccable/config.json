@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "hero-eyebrow-chip",
+        "value": "*",
+        "files": [
+          "docs/index.html"
+        ],
+        "createdAt": "2026-12-07T17:53:47.157Z",
+        "reason": "Claude: the landing eyebrow carries the user-requested 'For Onkyo & Integra receivers' compatibility statement, from the Uizze Hilltops reference layout"
+      }
+    ]
+  }
+}
