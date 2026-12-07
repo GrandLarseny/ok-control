@@ -30,7 +30,8 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "000000000000000100000000"
-               BuildableName = "OK Control.app"
+               BuildableName = "OKControl.app"
+               BlueprintName = "OKControl"
                ReferencedContainer = "container:OK Control.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
@@ -70,7 +71,8 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "000000000000000100000000"
-            BuildableName = "OK Control.app"
+            BuildableName = "OKControl.app"
+            BlueprintName = "OKControl"
             ReferencedContainer = "container:OK Control.xcodeproj">
          </BuildableReference>
       </MacroExpansion>
@@ -105,7 +107,8 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "000000000000000100000000"
-            BuildableName = "OK Control.app"
+            BuildableName = "OKControl.app"
+            BlueprintName = "OKControl"
             ReferencedContainer = "container:OK Control.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>

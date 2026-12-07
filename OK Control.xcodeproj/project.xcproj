@@ -12,8 +12,8 @@
   },
   "files": [
     { "path": "OKControlWidgetExtension.entitlements" },
-    { "kind": "folder", "path": "OK Control", "target-membership": [ "OK Control" ] },
-    { "kind": "folder", "path": "Shared", "target-membership": [ "OK Control", "OKControlTests", "OKControlWidgetExtension" ] },
+    { "kind": "folder", "path": "OK Control", "target-membership": [ "OKControl" ] },
+    { "kind": "folder", "path": "Shared", "target-membership": [ "OKControl", "OKControlTests", "OKControlWidgetExtension" ] },
     {
       "kind": "folder",
       "path": "OKControlWidget",
@@ -41,17 +41,17 @@
       "kind": "group",
       "name": "Products",
       "children": [
-        { "path": "<PRODUCTS>/OK Control.app", "id": "000000000000000000000120", "type": "wrapper.application", "index": false },
-        { "path": "<PRODUCTS>/OKControlWidgetExtension.appex", "id": "6591888830C47E9300AFAAE8", "type": "wrapper.app-extension", "index": false, "target-membership": [ { "build-phase": "OK Control/copy/Embed Foundation Extensions", "header-preservation": "remove-on-copy" } ] },
+        { "path": "<PRODUCTS>/OKControl.app", "id": "000000000000000000000120", "type": "wrapper.application", "index": false },
+        { "path": "<PRODUCTS>/OKControlWidgetExtension.appex", "id": "6591888830C47E9300AFAAE8", "type": "wrapper.app-extension", "index": false, "target-membership": [ { "build-phase": "OKControl/copy/Embed Foundation Extensions", "header-preservation": "remove-on-copy" } ] },
         { "path": "<PRODUCTS>/OKControlTests.xctest", "id": "659188C930C4801F00AFAAE8", "type": "wrapper.cfbundle", "index": false },
       ],
     },
   ],
   "targets": [
     {
-      "name": "OK Control",
+      "name": "OKControl",
       "id": "000000000000000100000000",
-      "product": "Products/OK Control.app",
+      "product": "Products/OKControl.app",
       "product-type": "application",
       "dependencies": [
         "OKControlWidgetExtension",
@@ -76,6 +76,7 @@
         "ENABLE_PREVIEWS": "YES",
         "ENABLE_USER_SELECTED_FILES": "readonly",
         "GENERATE_INFOPLIST_FILE": "YES",
+        "INFOPLIST_KEY_CFBundleDisplayName": "OK Control",
         "INFOPLIST_KEY_NSLocalNetworkUsageDescription": "OK Control talks directly to your Onkyo receiver on your home network to change volume and other settings.",
         "INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]": "YES",
         "INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]": "YES",
