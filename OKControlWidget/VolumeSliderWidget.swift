@@ -48,36 +48,42 @@ struct VolumeSliderWidgetView: View {
         }
     }
 
+    /// −/+ sit on the ends of the track for one-step nudges between segments.
     private var track: some View {
-        HStack(spacing: 4) {
-            ForEach(0..<segments, id: \.self) { index in
-                let level = ceiling * (index + 1) / segments
-                Button(intent: SetVolumeIntent(level: level)) {
-                    Capsule()
-                        .fill(index < filled ? AnyShapeStyle(muted ? Color.orange : .accentColor) : AnyShapeStyle(.fill.tertiary))
-                        .frame(height: large ? 64 : 40)
+        HStack(spacing: 8) {
+            key("minus", VolumeStepIntent(direction: .down), width: trackHeight)
+            HStack(spacing: 4) {
+                ForEach(0..<segments, id: \.self) { index in
+                    let level = ceiling * (index + 1) / segments
+                    Button(intent: SetVolumeIntent(level: level)) {
+                        Capsule()
+                            .fill(index < filled ? AnyShapeStyle(muted ? Color.orange : .accentColor) : AnyShapeStyle(.fill.tertiary))
+                            .frame(height: trackHeight)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Set volume to \(level)")
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Set volume to \(level)")
             }
+            key("plus", VolumeStepIntent(direction: .up), width: trackHeight)
         }
     }
 
+    private var trackHeight: CGFloat { large ? 64 : 40 }
+
     private var keys: some View {
         HStack(spacing: 8) {
-            key("minus", VolumeStepIntent(direction: .down))
             key(muted ? "speaker.slash.fill" : "speaker.wave.2.fill", MuteIntent(), tinted: muted)
-            key("plus", VolumeStepIntent(direction: .up))
             key("power", PowerIntent(), tinted: !off, tint: .accentColor)
         }
     }
 
-    private func key(_ symbol: String, _ intent: some AppIntent, tinted: Bool = false, tint: Color = .orange) -> some View {
+    private func key(_ symbol: String, _ intent: some AppIntent, width: CGFloat? = nil, tinted: Bool = false, tint: Color = .orange) -> some View {
         Button(intent: intent) {
             Image(systemName: symbol)
                 .font(.title3.weight(.semibold))
                 .foregroundStyle(tinted ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
-                .frame(maxWidth: .infinity, minHeight: 44)
+                .frame(maxWidth: width == nil ? .infinity : nil, minHeight: width ?? 44)
+                .frame(width: width)
                 .background(tinted ? AnyShapeStyle(tint) : AnyShapeStyle(.fill.tertiary), in: .capsule)
         }
         .buttonStyle(.plain)

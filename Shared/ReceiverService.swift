@@ -74,6 +74,7 @@ enum ReceiverService {
         messages.forEach { status.apply($0) }
         ReceiverStore.status = status
         WidgetCenter.shared.reloadAllTimelines()
+        ControlCenter.shared.reloadAllControls()
         return status
     }
 
@@ -87,6 +88,7 @@ enum ReceiverService {
         if let reply { status.apply(reply) }
         ReceiverStore.status = status
         WidgetCenter.shared.reloadAllTimelines()
+        ControlCenter.shared.reloadAllControls()
         return status
     }
 }
