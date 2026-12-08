@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import SwiftUI
 import WidgetKit
 
 /// The app's live link to the receiver: one connection held while the app is in the foreground.
@@ -13,20 +14,21 @@ final class ReceiverSession {
 
     fileprivate(set) var state: State = .idle
     /// Latest parameter per command code, e.g. "MVL" -> "28". Zone/dock codes share the same dictionary.
-    private(set) var values: [String: String] = [:]
+    fileprivate(set) var values: [String: String] = [:]
     /// Codes the receiver answered with N/A.
-    private(set) var unsupported: Set<String> = []
+    fileprivate(set) var unsupported: Set<String> = []
     /// Traffic log for the console, newest last.
-    private(set) var log: [String] = []
-    private(set) var lastError: String?
+    fileprivate(set) var log: [String] = []
+    fileprivate(set) var lastError: String?
 
     private var connection: OnkyoConnection?
     private var listener: Task<Void, Never>?
     private var outbox: [String] = []
     private var draining = false
-    #if DEBUG
-    fileprivate var demo = false
-    #endif
+    /// A pretend receiver for App Review and for trying the app without one nearby.
+    fileprivate(set) var isDemo = false
+    /// Screenshot demo: no banner, and the values reach the widgets' shared status.
+    fileprivate(set) var isScreenshotDemo = false
 
     static let coreCodes = ["PWR", "MVL", "AMT", "SLI", "LMD", "SLP", "DIM", "ZPW", "ZVL", "ZMT", "SLZ", "PW3", "VL3", "MT3", "SL3"]
 
@@ -90,6 +92,7 @@ final class ReceiverSession {
         default: break
         }
         values[code] = parameter
+        guard !isDemo || isScreenshotDemo else { return }  // a demo must not overwrite the real receiver's status
         var status = ReceiverStore.status
         status.apply(message)
         if status != ReceiverStore.status { ReceiverStore.status = status }
@@ -98,7 +101,7 @@ final class ReceiverSession {
     // MARK: Album art and network lists
 
     fileprivate(set) var artImage: Data?
-    private(set) var artURL: URL?
+    fileprivate(set) var artURL: URL?
     /// Visible lines of the receiver's network list (0-9), and where its cursor is.
     private(set) var listLines: [Int: String] = [:]
     private(set) var listCursor: Int?
@@ -136,9 +139,7 @@ final class ReceiverSession {
 
     func send(_ command: String) {
         log.append("→ " + command)
-        #if DEBUG
-        if demo { return }
-        #endif
+        if isDemo { return simulate(command) }
         outbox.append(command)
         guard !draining else { return }
         draining = true
@@ -165,16 +166,20 @@ final class ReceiverSession {
     func int(_ code: String) -> Int? { values[code].flatMap { Int($0, radix: 16) } }
 }
 
-#if DEBUG
-import SwiftUI
+// MARK: Demo
 
 extension ReceiverSession {
-    /// App Store screenshots: launch with `-demo` to show a playing receiver without one on the network.
+    static let demoModel = "TX-RZ630"
+
+    /// Fills the session with a playing receiver. Nothing touches the network or the saved receiver, so widgets,
+    /// controls and Siri keep using the real one. `forScreenshots` hides the banner and feeds the widgets.
     /// ponytail: canned messages go through the real parser, so the screens are what a live receiver would produce.
-    func loadDemo() {
-        ReceiverStore.receiver = ReceiverInfo(host: "192.168.1.40", model: "TX-RZ630", identifier: "0009B0E4A1C2")
+    func startDemo(forScreenshots: Bool = false) {
+        disconnect()
+        isDemo = true
+        isScreenshotDemo = forScreenshots
         state = .connected
-        demo = true
+        lastError = nil
         ["PWR01", "MVL26", "AMT00", "SLI2B", "LMD80", "DIM00", "SLP00",
          "ZPW01", "ZVL1C", "ZMT00", "SLZ2B", "PW300",
          "NTIMidnight Drive", "NATThe Night Owls", "NALCity Lights", "NTM02:14/04:31", "NSTP--"].forEach(handle)
@@ -183,5 +188,29 @@ extension ReceiverSession {
             .overlay { Image(systemName: "moon.stars.fill").font(.system(size: 220)).foregroundStyle(.white.opacity(0.85)) })
         artImage = art.uiImage?.pngData()
     }
+
+    func endDemo() {
+        isDemo = false
+        isScreenshotDemo = false
+        values = [:]
+        unsupported = []
+        log = []
+        artImage = nil
+        artURL = nil
+        state = .idle
+    }
+
+    /// Plays the receiver's part: echoes each setting back, so the controls respond as they would on a real one.
+    fileprivate func simulate(_ command: String) {
+        let code = String(command.prefix(3)), parameter = String(command.dropFirst(3))
+        switch (code, parameter) {
+        case (_, "QSTN"), ("NSV", _), ("NPR", _), ("NLS", _), ("NJA", _): return
+        case ("NTC", "PAUSE"): handle("NSTp--")
+        case ("NTC", "PLAY"): handle("NSTP--")
+        case ("NTC", _): return
+        case (_, "UP"), (_, "DOWN"):
+            if let level = int(code) { handle(code + hex2(max(0, level + (parameter == "UP" ? 1 : -1)))) }
+        default: handle(command)
+        }
+    }
 }
-#endif

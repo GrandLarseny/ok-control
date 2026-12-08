@@ -4,13 +4,17 @@ import SwiftUI
 /// The one main screen: main-zone volume and input, what's playing, other zones and sound.
 struct RemoteView: View {
     @Environment(ReceiverSession.self) private var session
-    @State private var showingSettings = ReceiverStore.receiver == nil
+    @State private var showingSettings = false
 
     private var powered: Bool { session.values[Zone.main.power] == "01" }
 
     var body: some View {
         ScrollView {
             VStack(spacing: 16) {
+                DemoBanner {
+                    // With nothing saved, ContentView swaps back to the connect screen on its own.
+                    if ReceiverStore.receiver != nil { Task { await session.connect() } }
+                }
                 ConnectionBanner()
                 VolumeCard(zone: .main)
                 InputStrip(zone: .main)
@@ -23,7 +27,7 @@ struct RemoteView: View {
             .padding()
         }
         .background(Color(.systemGroupedBackground))
-        .navigationTitle(ReceiverStore.receiver?.model ?? "Receiver")
+        .navigationTitle(session.isDemo ? ReceiverSession.demoModel : ReceiverStore.receiver?.model ?? "Receiver")
         .navigationSubtitle(subtitle)
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
@@ -49,6 +53,32 @@ struct RemoteView: View {
         case .connected: powered ? "On" : "Standby"
         case .connecting: "Connecting…"
         case .idle, .failed: "Not connected"
+        }
+    }
+}
+
+/// Stays on screen for the whole demo, so sample data is never mistaken for a real receiver.
+struct DemoBanner: View {
+    let onExit: () -> Void
+    @Environment(ReceiverSession.self) private var session
+
+    var body: some View {
+        if session.isDemo, !session.isScreenshotDemo {
+            HStack(alignment: .center, spacing: 12) {
+                Image(systemName: "play.rectangle.fill").font(.title3).foregroundStyle(.tint)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Demo mode").font(.subheadline.weight(.semibold))
+                    Text("Sample data. Nothing is sent to a receiver.").font(.footnote).foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 0)
+                Button("Exit") {
+                    session.endDemo()
+                    onExit()
+                }
+                .buttonStyle(.bordered)
+                .accessibilityLabel("Exit demo")
+            }
+            .card()
         }
     }
 }

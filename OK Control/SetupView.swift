@@ -48,7 +48,7 @@ struct SetupView: View {
             } header: {
                 Text("Safety")
             } footer: {
-                Text("Sliders and \"Set Volume\" never go above this. Raise it once you know your receiver's scale (the RZ630's isn't confirmed).")
+                Text("Sliders and \"Set Volume\" never go above this. Raise it once you know your receiver's volume scale.")
             }
             Section("Advanced") {
                 NavigationLink { ControlsView() } label: { Label("All controls", systemImage: "switch.2") }
@@ -63,6 +63,7 @@ struct SetupView: View {
         receiver = info
         candidates = []
         message = "Saved \(info.host)."
+        if session.isDemo { session.endDemo() }
         session.disconnect()
         Task { await session.connect() }
     }
